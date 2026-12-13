@@ -482,6 +482,111 @@ async def notification_send(request):
     return redirect("/admin/notifications")
 
 
+
+# ------------------------------------------------------------------ টেলিগ্রাম লগইন (SESSION_STRING বানানো)
+_tg: dict = {}  # একটি অপেক্ষমাণ লগইনের অবস্থা: client, phone, hash, stage
+
+
+async def _tg_reset():
+    c = _tg.pop("client", None)
+    _tg.clear()
+    if c:
+        try:
+            await c.disconnect()
+        except Exception:
+            pass
+
+
+@admin
+async def tg_login(request):
+    return render(request, "telegram.html", active="tglogin", stage=_tg.get("stage", "phone"),
+                  phone=_tg.get("phone", ""), session=request.session.pop("tg_session", None),
+                  has_api=bool(settings.api_id and settings.api_hash),
+                  userbot_running=state.bot_connected() and settings.userbot_mode)
+
+
+@admin
+async def tg_send(request):
+    from telethon import TelegramClient
+    from telethon.errors import FloodWaitError, PhoneNumberInvalidError
+    from telethon.sessions import StringSession
+    if not (settings.api_id and settings.api_hash):
+        raise s.BotError("আগে Render-এ API_ID ও API_HASH বসান")
+    f = await request.form()
+    phone = str(f.get("phone", "")).strip().replace(" ", "")
+    if not phone.startswith("+") or not phone[1:].isdigit():
+        raise s.BotError("ফোন নাম্বার দেশের কোডসহ দিন, যেমন +8801XXXXXXXXX")
+    await _tg_reset()
+    client = TelegramClient(StringSession(), settings.api_id, settings.api_hash)
+    try:
+        await client.connect()
+        sent = await client.send_code_request(phone)
+    except PhoneNumberInvalidError:
+        await client.disconnect()
+        raise s.BotError("ফোন নাম্বার সঠিক নয়")
+    except FloodWaitError as e:
+        await client.disconnect()
+        raise s.BotError(f"টেলিগ্রাম {e.seconds} সেকেন্ড অপেক্ষা করতে বলছে, পরে চেষ্টা করুন")
+    except Exception as e:
+        await client.disconnect()
+        raise s.BotError(f"কোড পাঠানো যায়নি ({type(e).__name__})। API_ID/API_HASH ঠিক আছে কি দেখুন")
+    _tg.update(client=client, phone=phone, hash=sent.phone_code_hash, stage="code")
+    flash(request, "✅ টেলিগ্রাম অ্যাপে একটা কোড গেছে, নিচে বসান")
+    return redirect("/admin/telegram")
+
+
+@admin
+async def tg_code(request):
+    from telethon.errors import (PhoneCodeExpiredError, PhoneCodeInvalidError,
+                                 SessionPasswordNeededError)
+    if not _tg.get("client"):
+        raise s.BotError("আগে ফোন নাম্বার দিন")
+    f = await request.form()
+    code = str(f.get("code", "")).strip().replace(" ", "").replace("-", "")
+    client = _tg["client"]
+    try:
+        await client.sign_in(_tg["phone"], code, phone_code_hash=_tg["hash"])
+    except SessionPasswordNeededError:
+        _tg["stage"] = "password"
+        flash(request, "এই অ্যাকাউন্টে টু-স্টেপ পাসওয়ার্ড আছে, সেটা দিন")
+        return redirect("/admin/telegram")
+    except PhoneCodeInvalidError:
+        raise s.BotError("কোড ভুল, আবার দিন")
+    except PhoneCodeExpiredError:
+        await _tg_reset()
+        raise s.BotError("কোডের মেয়াদ শেষ, নতুন করে শুরু করুন")
+    return await _tg_finish(request)
+
+
+@admin
+async def tg_password(request):
+    from telethon.errors import PasswordHashInvalidError
+    if not _tg.get("client"):
+        raise s.BotError("আগে ফোন নাম্বার দিন")
+    f = await request.form()
+    try:
+        await _tg["client"].sign_in(password=str(f.get("password", "")))
+    except PasswordHashInvalidError:
+        raise s.BotError("পাসওয়ার্ড ভুল")
+    return await _tg_finish(request)
+
+
+async def _tg_finish(request):
+    client = _tg["client"]
+    me = await client.get_me()
+    request.session["tg_session"] = client.session.save()
+    log.info("টেলিগ্রাম সেশন বানানো হয়েছে: %s", me.id)
+    await _tg_reset()
+    flash(request, f"✅ লগইন সফল: {me.first_name or ''} (ID {me.id})")
+    return redirect("/admin/telegram")
+
+
+@admin
+async def tg_cancel(request):
+    await _tg_reset()
+    return redirect("/admin/telegram")
+
+
 routes = [
     Route("/", status_page),
     Route("/health", health),
@@ -516,4 +621,9 @@ routes = [
     Route("/admin/shell-accounts/{aid:int}/{act}", shell_account_action, methods=["POST"]),
     Route("/admin/notifications", notifications),
     Route("/admin/notifications/send", notification_send, methods=["POST"]),
+    Route("/admin/telegram", tg_login),
+    Route("/admin/telegram/send", tg_send, methods=["POST"]),
+    Route("/admin/telegram/code", tg_code, methods=["POST"]),
+    Route("/admin/telegram/password", tg_password, methods=["POST"]),
+    Route("/admin/telegram/cancel", tg_cancel, methods=["POST"]),
 ]

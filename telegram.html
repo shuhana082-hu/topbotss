@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block h1 %}Telegram Login{% endblock %}
+{% block body %}
+<div class="card"><p class="sm mute" style="margin-top:0">নিজের টেলিগ্রাম অ্যাকাউন্টে বট চালাতে (userbot) <code>SESSION_STRING</code> লাগে। এখান থেকে একবার লগইন করে সেটা বানিয়ে নিন, তারপর Render-এর Environment-এ <code>SESSION_STRING</code> বসান এবং <code>BOT_TOKEN</code> মুছে দিন।<br>
+⚠ এই লেখাটা অ্যাকাউন্টের পুরো চাবি। কাউকে দেবেন না। ব্যবসার জন্য আলাদা নাম্বার/অ্যাকাউন্ট ব্যবহার করা নিরাপদ।</p></div>
+{% if not has_api %}<div class="warn">আগে Render-এর Environment-এ <code>API_ID</code> ও <code>API_HASH</code> বসান, তারপর এই পেজে ফিরে আসুন।</div>{% endif %}
+
+{% if session %}
+<div class="card"><h2>✅ আপনার SESSION_STRING</h2>
+<textarea readonly onclick="this.select()" style="min-height:130px">{{ session }}</textarea>
+<p class="sm mute">এখনই কপি করুন (লম্বা লেখাটা চেপে ধরে "Select all" → "Copy")। পেজ রিফ্রেশ করলে আর দেখা যাবে না। এরপর Render → Environment:<br>
+১) নতুন Key <code>SESSION_STRING</code>, Value হিসেবে এটা বসান। ২) <code>BOT_TOKEN</code> মুছে দিন। ৩) Save করুন।</p></div>
+{% elif stage == 'phone' %}
+<div class="card"><h2>১) ফোন নাম্বার</h2>
+<form class="inl" method="post" action="/admin/telegram/send">{{ csrf_field(csrf) }}
+<input name="phone" placeholder="+8801XXXXXXXXX" required><button class="btn" {{ 'disabled' if not has_api }}>কোড পাঠান</button></form></div>
+{% elif stage == 'code' %}
+<div class="card"><h2>২) টেলিগ্রামে আসা কোড ({{ phone }})</h2>
+<p class="sm mute">টেলিগ্রাম অ্যাপের "Telegram" নামের চ্যাটে ৫ অঙ্কের কোড আসবে। কোডটা কাউকে বলবেন না, শুধু এখানে বসান।</p>
+<form class="inl" method="post" action="/admin/telegram/code">{{ csrf_field(csrf) }}
+<input name="code" placeholder="কোড" inputmode="numeric" required autofocus><button class="btn">লগইন</button></form>
+<form method="post" action="/admin/telegram/cancel" style="margin-top:8px">{{ csrf_field(csrf) }}<button class="btn g sm">বাতিল / নতুন করে শুরু</button></form></div>
+{% elif stage == 'password' %}
+<div class="card"><h2>৩) টু-স্টেপ পাসওয়ার্ড</h2>
+<form class="inl" method="post" action="/admin/telegram/password">{{ csrf_field(csrf) }}
+<input name="password" type="password" placeholder="টেলিগ্রামের টু-স্টেপ পাসওয়ার্ড" required autofocus><button class="btn">নিশ্চিত করুন</button></form>
+<form method="post" action="/admin/telegram/cancel" style="margin-top:8px">{{ csrf_field(csrf) }}<button class="btn g sm">বাতিল</button></form></div>
+{% endif %}
+{% if userbot_running %}<div class="card sm mute">বট এখন userbot মোডে চলছে।</div>{% endif %}
+{% endblock %}
