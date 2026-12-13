@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block h1 %}Voucher Codes{% endblock %}
+{% block body %}
+{% if not pkgs %}<div class="warn">আগে <a href="/admin/packages">Packages</a> পেজে "voucher" ধরনের একটি প্যাকেজ বানান।</div>{% else %}
+<div class="row">
+<div class="card"><h2>কোড যোগ করুন</h2>
+<form method="post" action="/admin/vouchers/add">{{ csrf_field(csrf) }}
+<label>প্যাকেজ</label><select name="package_id">{% for p in pkgs %}<option value="{{ p.id }}" {{ 'selected' if p.id==pid }}>{{ p.code }} — {{ p.title }}</option>{% endfor %}</select>
+<label style="margin-top:10px">কোডগুলো (প্রতি লাইনে একটি; কমা বা সেমিকোলনেও চলবে)</label>
+<textarea name="codes" required placeholder="ABCD-1234-EFGH&#10;WXYZ-5678-IJKL"></textarea>
+<button class="btn" style="margin-top:8px">যোগ করুন</button></form>
+<p class="sm mute">একই প্যাকেজে আগেই থাকা কোড স্বয়ংক্রিয়ভাবে বাদ যায়।</p></div>
+<div class="card"><h2>দেখুন</h2>
+<form class="inl" method="get"><select name="package" onchange="this.form.submit()">{% for p in pkgs %}<option value="{{ p.id }}" {{ 'selected' if p.id==pid }}>{{ p.code }} — {{ p.title }}</option>{% endfor %}</select></form>
+<p class="sm mute">অবিক্রিত কোড (সর্বোচ্চ ৩০০টি দেখানো হচ্ছে)।</p></div>
+</div>
+<div class="card"><h2>অবিক্রিত কোড ({{ codes|length }})</h2><div class="tw"><table><tr><th>#</th><th>কোড</th><th>যোগ</th><th></th></tr>
+{% for c in codes %}<tr><td>{{ c.id }}</td><td class="mono">{{ c.code }}</td><td class="mute sm">{{ c.added_at }}</td>
+<td><form method="post" action="/admin/vouchers/{{ c.id }}/void" onsubmit="return confirm('কোডটি বাতিল করবেন?')">{{ csrf_field(csrf) }}<button class="btn r sm">বাতিল</button></form></td></tr>
+{% else %}<tr><td colspan="4" class="mute">স্টকে কোনো কোড নেই</td></tr>{% endfor %}</table></div></div>
+{% endif %}
+{% endblock %}

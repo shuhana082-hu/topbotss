@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, csrf_field, uname %}
+{% block h1 %}Deposits / SMS{% endblock %}
+{% block body %}
+{% if not webhook_on %}<div class="warn">⚠ <code>WEBHOOK_SECRET</code> সেট করা নেই, তাই SMS ওয়েবহুক বন্ধ। নিচের "হাতে SMS যোগ" ব্যবহার করতে পারেন, অথবা .env-এ সিক্রেট বসান।</div>{% endif %}
+<div class="card"><h2>যাচাইয়ের অপেক্ষায় ডিপোজিট</h2><div class="tw"><table>
+<tr><th>#</th><th>ইউজার</th><th>মাধ্যম</th><th>TrxID</th><th>সময়</th><th></th></tr>
+{% for d in pend %}<tr><td>{{ d.id }}</td><td><a href="/admin/users/{{ d.user_id }}">{{ uname(d.name, d.username) }}</a></td><td>{{ d.method or '—' }}</td><td class="mono">{{ d.trx_id }}</td><td class="mute sm">{{ d.created_at }}</td>
+<td><form class="inl" method="post" action="/admin/deposits/{{ d.id }}/approve">{{ csrf_field(csrf) }}<input name="amount" placeholder="টাকা" size="8" required>
+<button class="btn ok sm" onclick="return confirm('SMS/অ্যাকাউন্টে টাকা এসেছে নিশ্চিত?')">অনুমোদন</button></form>
+<form class="inl" method="post" action="/admin/deposits/{{ d.id }}/reject" style="margin-top:4px">{{ csrf_field(csrf) }}<button class="btn r sm">বাতিল</button></form></td></tr>
+{% else %}<tr><td colspan="6" class="mute">কিছু নেই 👍</td></tr>{% endfor %}</table></div></div>
+
+<div class="row">
+<div class="card"><h2>হাতে SMS যোগ (ওয়েবহুক ছাড়া)</h2>
+<form class="stack" method="post" action="/admin/deposits/sms">{{ csrf_field(csrf) }}
+<div><label>প্রেরক (যেমন bKash)</label><input name="sender" value="bKash"></div>
+<div><label>SMS-এর পুরো লেখা</label><textarea name="body" required placeholder="You have received Tk 500.00 from 01XXXXXXXXX. ... TrxID ABC123XYZ at ..."></textarea></div>
+<button class="btn">যোগ করুন</button></form>
+<p class="sm mute">শুধু "received" থাকা SMS-এর TrxID ও টাকার অঙ্ক নেওয়া হয়। একই TrxID দুবার কাজ করে না।</p></div>
+<div class="card"><h2>সাম্প্রতিক ডিপোজিট</h2><div class="tw"><table><tr><th>ইউজার</th><th>TrxID</th><th>টাকা</th><th>অবস্থা</th></tr>
+{% for d in recent %}<tr><td>{{ uname(d.name, d.username) }}</td><td class="mono">{{ d.trx_id }}</td><td>{{ d.amount|money }}</td><td>{{ badge(d.status) }}</td></tr>
+{% else %}<tr><td colspan="4" class="mute">নেই</td></tr>{% endfor %}</table></div></div>
+</div>
+
+<div class="card"><h2>SMS ইনবক্স (শেষ ৫০টি)</h2><div class="tw"><table>
+<tr><th>সময়</th><th>প্রেরক</th><th>TrxID</th><th>টাকা</th><th>অবস্থা</th><th>লেখা</th></tr>
+{% for m in sms %}<tr><td class="mute sm">{{ m.received_at }}</td><td>{{ m.sender }}</td><td class="mono">{{ m.trx_id or '—' }}</td><td>{{ m.amount|money }}</td><td>{{ badge(m.status) }}</td><td class="wrap sm mute" style="max-width:380px">{{ m.body[:140] }}</td></tr>
+{% else %}<tr><td colspan="6" class="mute">কোনো SMS আসেনি</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

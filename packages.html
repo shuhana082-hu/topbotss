@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block h1 %}Packages{% endblock %}
+{% block body %}
+<div class="card"><h2>{{ 'প্যাকেজ সম্পাদনা' if edit else 'নতুন প্যাকেজ' }}</h2>
+<form method="post" action="/admin/packages/save" class="stack" style="max-width:760px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+{{ csrf_field(csrf) }}{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+<div><label>কোড (ইংরেজি ছোট হরফ, যেমন uc80 / lite)</label><input name="code" value="{{ edit.code if edit }}" required></div>
+<div><label>নাম</label><input name="title" value="{{ edit.title if edit }}" required></div>
+<div><label>ধরন</label><select name="kind"><option value="voucher" {{ 'selected' if edit and edit.kind=='voucher' }}>voucher (কোড স্টক থেকে বিক্রি)</option><option value="shell" {{ 'selected' if edit and edit.kind=='shell' }}>shell (UID-তে টপআপ)</option></select></div>
+<div><label>ক্যাটাগরি (প্রাইস লিস্টের শিরোনাম)</label><input name="category" value="{{ edit.category if edit }}"></div>
+<div><label>সাধারণ দাম</label><input name="price_user" value="{{ (edit.price_user/100)|round(2) if edit else '' }}" required></div>
+<div><label>রিসেলার দাম (০ = সাধারণ দামই)</label><input name="price_reseller" value="{{ (edit.price_reseller/100)|round(2) if edit else '0' }}"></div>
+<div><label>ক্রয়মূল্য (লাভের হিসাবের জন্য)</label><input name="cost" value="{{ (edit.cost/100)|round(2) if edit else '0' }}"></div>
+<div><label>সাপ্লায়ার কোড (শুধু shell, API-র product)</label><input name="supplier_code" value="{{ edit.supplier_code if edit }}"></div>
+<div><label>ক্রম (ছোট আগে)</label><input name="sort" value="{{ edit.sort if edit else 0 }}"></div>
+<div><label>সচল?</label><select name="active"><option value="1">হ্যাঁ</option><option value="0" {{ 'selected' if edit and not edit.active }}>না</option></select></div>
+<div style="align-self:end"><button class="btn">সেভ</button> {% if edit %}<a class="btn g" href="/admin/packages">বাতিল</a>{% endif %}</div>
+</form></div>
+
+<div class="card"><h2>সব প্যাকেজ</h2><div class="tw"><table>
+<tr><th>কোড</th><th>নাম</th><th>ধরন</th><th>সাধারণ</th><th>রিসেলার</th><th>ক্রয়</th><th>অবস্থা</th><th></th></tr>
+{% for p in rows %}<tr><td class="mono"><b>{{ p.code }}</b></td><td>{{ p.title }}<div class="mute sm">{{ p.category }}</div></td><td>{{ p.kind }}</td>
+<td>{{ p.price_user|money }}</td><td>{{ p.price_reseller|money if p.price_reseller else '—' }}</td><td>{{ p.cost|money }}</td>
+<td>{% if p.active %}<span class="b completed">সচল</span>{% else %}<span class="b refunded">বন্ধ</span>{% endif %}</td>
+<td><a class="btn g sm" href="/admin/packages?edit={{ p.id }}">সম্পাদনা</a>
+<form method="post" action="/admin/packages/{{ p.id }}/delete" style="display:inline" onsubmit="return confirm('মুছবেন? অর্ডার/স্টক থাকলে শুধু বন্ধ হবে।')">{{ csrf_field(csrf) }}<button class="btn r sm">মুছুন</button></form></td></tr>
+{% else %}<tr><td colspan="8" class="mute">কোনো প্যাকেজ নেই। উপরে যোগ করুন বা নিচে একসাথে ইমপোর্ট করুন।</td></tr>{% endfor %}</table></div></div>
+
+<div class="card"><h2>একসাথে ইমপোর্ট</h2>
+<p class="sm mute">প্রতি লাইনে একটি প্যাকেজ: <code>কোড,নাম,ধরন,সাধারণ দাম,রিসেলার দাম,ক্রয়মূল্য,সাপ্লায়ার কোড,ক্যাটাগরি</code> — কোড আগেই থাকলে আপডেট হবে।</p>
+<form method="post" action="/admin/packages/import">{{ csrf_field(csrf) }}
+<textarea name="text" placeholder="uc80,80 UC,voucher,80,74,70,,UC কোড&#10;lite,Weekly Lite,shell,38,36,34,weekly_lite,শেল টপআপ"></textarea>
+<button class="btn" style="margin-top:8px">ইমপোর্ট</button></form></div>
+{% endblock %}

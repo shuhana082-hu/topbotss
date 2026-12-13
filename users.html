@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, csrf_field, uname %}
+{% block h1 %}Users{% endblock %}
+{% block body %}
+<div class="row">
+<div class="card"><h2>খুঁজুন</h2>
+<form class="inl" method="get"><input name="q" value="{{ q }}" placeholder="নাম / @username / Telegram ID"><button class="btn g">খুঁজুন</button></form></div>
+<div class="card"><h2>নতুন ইউজার (টেলিগ্রাম ছাড়াও চলে, শুধু API-র জন্য)</h2>
+<form class="inl" method="post" action="/admin/users/create">{{ csrf_field(csrf) }}
+<input name="name" placeholder="নাম" required><input name="tg_id" placeholder="Telegram ID (ঐচ্ছিক)" size="18">
+<select name="role"><option value="user">সাধারণ</option><option value="reseller">রিসেলার</option></select>
+<button class="btn">যোগ করুন</button></form></div>
+</div>
+<div class="card"><div class="tw"><table>
+<tr><th>ID</th><th>নাম</th><th>Telegram ID</th><th>ধরন</th><th>ব্যালেন্স</th><th>অবস্থা</th><th>যোগ</th></tr>
+{% for u in rows %}<tr><td><a href="/admin/users/{{ u.id }}">{{ u.id }}</a></td><td><a href="/admin/users/{{ u.id }}">{{ uname(u.name, u.username) }}</a></td>
+<td class="mono">{{ u.tg_id or '—' }}</td><td>{{ 'রিসেলার' if u.role=='reseller' else 'সাধারণ' }}</td><td>{{ u.balance|money }}</td>
+<td>{% if u.banned %}<span class="b failed">বন্ধ</span>{% else %}<span class="b completed">সচল</span>{% endif %}</td><td class="mute sm">{{ u.created_at }}</td></tr>
+{% else %}<tr><td colspan="7" class="mute">কোনো ইউজার নেই। কাস্টমারের চ্যাটে <code>asignup</code> লিখলে সে যোগ হবে।</td></tr>{% endfor %}
+</table></div>{{ pager('/admin/users', page, pages, qs) }}</div>
+{% endblock %}

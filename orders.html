@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, pager, csrf_field, uname %}
+{% block h1 %}{{ title }}{% endblock %}
+{% block body %}
+<div class="card">
+<form class="inl" method="get"><input name="q" value="{{ q }}" placeholder="অর্ডার # / UID / নাম / Telegram ID">
+<select name="status"><option value="">সব অবস্থা</option>
+{% for st in ['pending','processing','review','completed','partial','failed','refunded'] %}<option value="{{ st }}" {{ 'selected' if status==st }}>{{ st|bn }}</option>{% endfor %}</select>
+<button class="btn g">ফিল্টার</button></form></div>
+<div class="card"><div class="tw"><table>
+<tr><th>#</th><th>ইউজার</th><th>প্যাকেজ</th><th>UID</th><th>সংখ্যা</th><th>টাকা</th><th>অবস্থা</th><th>সোর্স</th><th>সময়</th><th></th></tr>
+{% for o in rows %}<tr>
+<td><a href="/admin/orders/{{ o.id }}">{{ o.id }}</a></td>
+<td><a href="/admin/users/{{ o.user_id }}">{{ uname(o.user_name, o.user_username) }}</a></td>
+<td>{{ o.pkg_title }}</td><td class="mono">{{ o.target_uid or '—' }}</td><td>{{ o.done_qty }}/{{ o.qty }}</td>
+<td>{{ o.amount|money }}</td><td>{{ badge(o.status) }}</td><td class="mute sm">{{ o.source }}</td><td class="mute sm">{{ o.created_at }}</td>
+<td>{% if o.kind=='shell' and o.status in ['pending','processing','review'] %}
+<form class="inl" method="post" action="/admin/orders/{{ o.id }}/resolve">{{ csrf_field(csrf) }}
+<input name="done" value="{{ o.qty }}" size="3" title="কয়টি সফল হয়েছে">
+<button class="btn ok sm" name="action" value="done" onclick="return confirm('অর্ডার #{{ o.id }} সম্পন্ন চিহ্নিত করবেন?')">সম্পন্ন</button>
+<button class="btn r sm" name="action" value="refund" onclick="return confirm('অর্ডার #{{ o.id }}-এর পুরো টাকা ফেরত দেবেন?')">ফেরত</button></form>{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="10" class="mute">কোনো অর্ডার নেই</td></tr>{% endfor %}
+</table></div>{{ pager(base, page, pages, qs) }}</div>
+{% endblock %}

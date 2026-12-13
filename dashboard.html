@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block h1 %}Dashboard Overview{% endblock %}
+{% block actions %}<a class="btn g" href="/admin/dashboard">↻ Refresh</a>{% endblock %}
+{% block body %}
+{% if st.open_orders or st.pending_deposits %}
+<div class="warn">
+  {% if st.open_orders %}🔔 <a href="/admin/orders?status=pending">{{ st.open_orders }}টি অর্ডার</a> আপনার পদক্ষেপের অপেক্ষায় (অপেক্ষমাণ/যাচাই দরকার)।{% endif %}
+  {% if st.pending_deposits %} 💳 <a href="/admin/deposits">{{ st.pending_deposits }}টি ডিপোজিট</a> যাচাইয়ের অপেক্ষায়।{% endif %}
+</div>
+{% endif %}
+<div class="grid">
+  <div class="stat"><div class="l">This month profit</div><div class="v {{ 'neg' if st.this_month_profit<0 else 'pos' }}">{{ st.this_month_profit|money }}</div><div class="s">Current month</div></div>
+  <div class="stat"><div class="l">Last month profit</div><div class="v {{ 'neg' if st.last_month_profit<0 }}">{{ st.last_month_profit|money }}</div><div class="s">Completed orders</div></div>
+  <div class="stat"><div class="l">Today orders</div><div class="v">{{ st.today_orders }}</div><div class="s">Orders placed today</div></div>
+  <div class="stat"><div class="l">Total orders</div><div class="v">{{ st.total_orders }}</div><div class="s">All time completed</div></div>
+  <div class="stat"><div class="l">New users today</div><div class="v">{{ st.new_users_today }}</div><div class="s">Registered today</div></div>
+  <div class="stat"><div class="l">Total users</div><div class="v">{{ st.total_users }}</div><div class="s">Balances held: {{ st.user_balances|money }}</div></div>
+</div>
+<div class="row">
+  <div class="card"><h2>সাম্প্রতিক ৭ দিনের লাভ</h2>
+    <div class="tw"><table><tr><th>তারিখ</th><th>অর্ডার</th><th>বিক্রি</th><th>খরচ</th><th>লাভ</th></tr>
+    {% for d in daily %}<tr><td>{{ d.day }}</td><td>{{ d.orders }}</td><td>{{ d.revenue|money }}</td><td>{{ d.cost|money }}</td><td class="{{ 'neg' if d.profit<0 else 'pos' }}">{{ d.profit|money }}</td></tr>
+    {% else %}<tr><td colspan="5" class="mute">এখনো কোনো সম্পন্ন অর্ডার নেই</td></tr>{% endfor %}</table></div>
+  </div>
+  <div class="card"><h2>কম স্টক সতর্কতা</h2>
+    {% for r in st.low_stock %}<div>• <b>{{ r.code }}</b> ({{ r.title }}) — মাত্র <b class="{{ 'neg' if r.available==0 }}">{{ r.available }}</b>টি</div>
+    {% else %}<span class="mute">সব ঠিক আছে 👍</span>{% endfor %}
+    <p class="sm mute">৩টি বা কমে নামলে এখানে দেখায়।</p>
+  </div>
+</div>
+{% endblock %}

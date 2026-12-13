@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, csrf_field, uname %}
+{% block h1 %}{{ uname(u.name, u.username) }}{% endblock %}
+{% block actions %}<a class="btn g" href="/admin/users">← সব ইউজার</a>{% endblock %}
+{% block body %}
+{% if new_key %}<div class="warn"><b>নতুন API key</b> (এখনই কপি করুন, আবার দেখা যাবে না — তবে নিচে "বর্তমান key" অংশে দেখা যায়):<br><code>{{ new_key }}</code></div>{% endif %}
+<div class="grid">
+  <div class="stat"><div class="l">ব্যালেন্স</div><div class="v">{{ u.balance|money }}</div></div>
+  <div class="stat"><div class="l">ধরন</div><div class="v" style="font-size:20px">{{ 'রিসেলার' if u.role=='reseller' else 'সাধারণ' }}</div><div class="s">Telegram ID: {{ u.tg_id or '—' }}</div></div>
+  <div class="stat"><div class="l">অবস্থা</div><div class="v" style="font-size:20px">{{ 'বন্ধ' if u.banned else 'সচল' }}</div><div class="s">যোগ: {{ u.created_at }}</div></div>
+</div>
+<div class="row">
+<div class="card"><h2>ব্যালেন্স যোগ / কাটা</h2>
+<form class="inl" method="post" action="/admin/users/{{ u.id }}/balance">{{ csrf_field(csrf) }}
+<select name="op"><option value="add">+ যোগ</option><option value="sub">− কাটা</option></select>
+<input name="amount" placeholder="পরিমাণ" size="10" required><input name="note" placeholder="নোট" size="18">
+<button class="btn">সেভ</button></form></div>
+<div class="card"><h2>ধরন ও অবস্থা</h2>
+<form class="inl" method="post" action="/admin/users/{{ u.id }}/role" style="margin-bottom:8px">{{ csrf_field(csrf) }}
+<select name="role"><option value="user" {{ 'selected' if u.role=='user' }}>সাধারণ</option><option value="reseller" {{ 'selected' if u.role=='reseller' }}>রিসেলার</option></select><button class="btn g">বদলান</button></form>
+<form class="inl" method="post" action="/admin/users/{{ u.id }}/ban">{{ csrf_field(csrf) }}
+<input type="hidden" name="flag" value="{{ 0 if u.banned else 1 }}"><button class="btn {{ 'ok' if u.banned else 'r' }}">{{ 'চালু করুন' if u.banned else 'বন্ধ করুন (ban)' }}</button></form></div>
+</div>
+<div class="row">
+<div class="card"><h2>API key</h2>
+<div class="mono" style="word-break:break-all">{{ u.api_key }}</div>
+<form method="post" action="/admin/users/{{ u.id }}/apikey" style="margin-top:8px" onsubmit="return confirm('পুরনো key আর চলবে না। নিশ্চিত?')">{{ csrf_field(csrf) }}<button class="btn g sm">নতুন key বানান</button></form></div>
+<div class="card"><h2>নোট</h2>
+<form method="post" action="/admin/users/{{ u.id }}/note">{{ csrf_field(csrf) }}<textarea name="note" style="min-height:60px">{{ u.note }}</textarea><br><button class="btn g sm" style="margin-top:6px">সেভ</button></form></div>
+</div>
+<div class="card"><h2>সর্বশেষ অর্ডার</h2><div class="tw"><table><tr><th>#</th><th>প্যাকেজ</th><th>UID</th><th>সংখ্যা</th><th>টাকা</th><th>অবস্থা</th><th>সময়</th></tr>
+{% for o in orders %}<tr><td><a href="/admin/orders/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.pkg_title }}</td><td class="mono">{{ o.target_uid or '—' }}</td><td>{{ o.done_qty }}/{{ o.qty }}</td><td>{{ o.amount|money }}</td><td>{{ badge(o.status) }}</td><td class="mute sm">{{ o.created_at }}</td></tr>
+{% else %}<tr><td colspan="7" class="mute">কোনো অর্ডার নেই</td></tr>{% endfor %}</table></div></div>
+<div class="row">
+<div class="card"><h2>সর্বশেষ লেনদেন</h2><div class="tw"><table><tr><th>সময়</th><th>ধরন</th><th>পরিমাণ</th><th>ব্যালেন্স</th></tr>
+{% for t in txns %}<tr><td class="mute sm">{{ t.created_at }}</td><td>{{ t.kind }}</td><td class="{{ 'neg' if t.amount<0 else 'pos' }}">{{ t.amount|money }}</td><td>{{ t.balance_after|money }}</td></tr>
+{% else %}<tr><td colspan="4" class="mute">নেই</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>ডিপোজিট</h2><div class="tw"><table><tr><th>TrxID</th><th>পরিমাণ</th><th>অবস্থা</th></tr>
+{% for d in deps %}<tr><td class="mono">{{ d.trx_id }}</td><td>{{ d.amount|money }}</td><td>{{ badge(d.status) }}</td></tr>
+{% else %}<tr><td colspan="3" class="mute">নেই</td></tr>{% endfor %}</table></div></div>
+</div>
+{% endblock %}

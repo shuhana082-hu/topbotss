@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block h1 %}Shell Accounts{% endblock %}
+{% block body %}
+<div class="card"><p class="sm mute" style="margin-top:0">এখানে আপনার টপআপ সাপ্লায়ারের API অ্যাকাউন্টগুলো রাখুন (<code>SUPPLIER=http</code> হলে কাজে লাগে)। সচল অ্যাকাউন্টগুলো ক্রমানুযায়ী চেষ্টা হয়: একটা নিশ্চিতভাবে ব্যর্থ হলে পরেরটা। উত্তর অস্পষ্ট (টাইমআউট) হলে রিট্রাই হয় না, যাতে ডবল টপআপ না যায়। বর্তমান মোড: <b>{{ supplier }}</b></p></div>
+<div class="card"><h2>নতুন অ্যাকাউন্ট</h2>
+<form class="stack" method="post" action="/admin/shell-accounts/add">{{ csrf_field(csrf) }}
+<div><label>লেবেল</label><input name="label" required placeholder="যেমন: সাপ্লায়ার-১"></div>
+<div><label>API URL</label><input name="api_base" placeholder="https://..." style="width:100%"></div>
+<div><label>API key</label><input name="api_key" autocomplete="off" style="width:100%"></div>
+<div><label>নোট</label><input name="note" style="width:100%"></div>
+<button class="btn">যোগ করুন</button></form></div>
+<div class="card"><div class="tw"><table><tr><th>#</th><th>লেবেল</th><th>URL</th><th>key</th><th>অবস্থা</th><th></th></tr>
+{% for a in rows %}<tr><td>{{ a.id }}</td><td>{{ a.label }}<div class="mute sm">{{ a.note }}</div></td><td class="mono sm">{{ a.api_base }}</td>
+<td class="mono sm">{{ ('••••' + a.api_key[-4:]) if a.api_key else '—' }}</td>
+<td>{% if a.active %}<span class="b completed">সচল</span>{% else %}<span class="b refunded">বন্ধ</span>{% endif %}</td>
+<td><form class="inl" method="post" action="/admin/shell-accounts/{{ a.id }}/toggle" style="display:inline">{{ csrf_field(csrf) }}<button class="btn g sm">{{ 'বন্ধ' if a.active else 'চালু' }} করুন</button></form>
+<form method="post" action="/admin/shell-accounts/{{ a.id }}/delete" style="display:inline" onsubmit="return confirm('মুছবেন?')">{{ csrf_field(csrf) }}<button class="btn r sm">মুছুন</button></form></td></tr>
+{% else %}<tr><td colspan="6" class="mute">কোনো অ্যাকাউন্ট নেই</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

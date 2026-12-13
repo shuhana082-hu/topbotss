@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, csrf_field, uname %}
+{% block h1 %}অর্ডার #{{ o.id }}{% endblock %}
+{% block actions %}<a class="btn g" href="/admin/orders">← সব অর্ডার</a>{% endblock %}
+{% block body %}
+<div class="row">
+<div class="card"><h2>বিবরণ</h2><table>
+<tr><th>ইউজার</th><td><a href="/admin/users/{{ u.id }}">{{ uname(u.name, u.username) }}</a></td></tr>
+<tr><th>প্যাকেজ</th><td>{{ p.title }} <span class="mute">({{ p.code }})</span></td></tr>
+<tr><th>UID</th><td class="mono">{{ o.target_uid or '—' }}</td></tr>
+<tr><th>সংখ্যা</th><td>{{ o.done_qty }} / {{ o.qty }}</td></tr>
+<tr><th>টাকা</th><td>{{ o.amount|money }} (ফেরত {{ o.refunded|money }})</td></tr>
+<tr><th>ক্রয়মূল্য</th><td>{{ o.cost|money }}</td></tr>
+<tr><th>অবস্থা</th><td>{{ badge(o.status) }}</td></tr>
+<tr><th>সোর্স</th><td>{{ o.source }}{% if o.client_ref %} · ref {{ o.client_ref }}{% endif %}</td></tr>
+<tr><th>সময়</th><td>{{ o.created_at }}{% if o.duration is not none %} · {{ o.duration }}s{% endif %}</td></tr>
+</table></div>
+<div class="card"><h2>সাপ্লায়ারের ফলাফল</h2>
+{% set res = o.result|fromjson %}
+{% for r in res %}<div class="sm">#{{ r.n }}: <b>{{ r.status }}</b> {{ r.message }} {% if r.player %}· {{ r.player }}{% endif %}</div>
+{% else %}<span class="mute">কোনো ফলাফল নেই (ম্যানুয়াল অর্ডার)</span>{% endfor %}
+{% if o.kind=='voucher' %}<h2 style="margin-top:14px">দেওয়া কোড</h2>
+{% for c in o.codes|fromjson %}<div class="mono">{{ c }}</div>{% endfor %}{% endif %}
+{% if o.kind=='shell' and o.status in ['pending','processing','review'] %}
+<h2 style="margin-top:14px">সিদ্ধান্ত নিন</h2>
+<form class="inl" method="post" action="/admin/orders/{{ o.id }}/resolve">{{ csrf_field(csrf) }}
+<input name="done" value="{{ o.qty }}" size="3" title="কয়টি সফল"><span class="mute sm">টি সফল</span>
+<button class="btn ok" name="action" value="done">সম্পন্ন</button>
+<button class="btn r" name="action" value="refund">পুরো ফেরত</button></form>
+<p class="sm mute">⚠ "যাচাই দরকার" অর্ডারে আগে সাপ্লায়ারের নিজের রেকর্ডে দেখুন টপআপ আসলে গেছে কিনা, তারপর সিদ্ধান্ত নিন।</p>{% endif %}
+</div></div>
+{% endblock %}

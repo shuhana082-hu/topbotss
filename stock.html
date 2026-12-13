@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block h1 %}Stock Overview{% endblock %}
+{% block body %}
+<div class="card"><div class="tw"><table>
+<tr><th>কোড</th><th>প্যাকেজ</th><th>স্টকে আছে</th><th>বিক্রি হয়েছে</th><th>বাতিল</th><th>ক্রয়মূল্য</th><th>স্টকের মূল্য (ক্রয়)</th></tr>
+{% for r in rows %}<tr><td class="mono"><b>{{ r.code }}</b></td><td>{{ r.title }}{% if not r.active %} <span class="b refunded">বন্ধ</span>{% endif %}</td>
+<td><b class="{{ 'neg' if r.available==0 else ('' if r.available>3 else 'neg') }}">{{ r.available }}</b></td><td>{{ r.sold }}</td><td>{{ r.void }}</td>
+<td>{{ r.cost|money }}</td><td>{{ (r.cost*r.available)|money }}</td></tr>
+{% else %}<tr><td colspan="7" class="mute">কোনো ভাউচার প্যাকেজ নেই</td></tr>{% endfor %}</table></div>
+<p class="sm mute">লাল সংখ্যা = ৩টি বা কম বাকি। নতুন কোড যোগ করতে <a href="/admin/vouchers">Voucher Codes</a> পেজে যান।</p></div>
+{% endblock %}

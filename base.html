@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}{{ brand }} Admin{% endblock %}</title>
+<style>
+:root{--bg:#f4f5fa;--card:#fff;--ink:#1c2033;--mute:#6b7190;--line:#e4e6f0;--acc:#4338ca;--acc2:#eef0ff;
+--ok:#0f9d58;--warn:#d97706;--bad:#dc2626;--side:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans Bengali","Kalpurush",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}
+#nav{display:none}
+.side{position:fixed;inset:0 auto 0 0;width:236px;background:var(--side);border-right:1px solid var(--line);padding:18px 12px;overflow-y:auto;z-index:20;transition:transform .2s}
+.brand{font-weight:700;font-size:17px;padding:2px 10px 14px}
+.brand small{display:block;font-weight:500;font-size:11px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.grp{font-size:11px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase;padding:14px 10px 4px}
+.side a.it{display:block;padding:8px 10px;border-radius:8px;color:var(--ink);margin:1px 0}
+.side a.it:hover{background:var(--acc2)}
+.side a.it.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.eng{margin:16px 10px 0;font-size:13px;color:var(--mute)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--bad)}
+.dot.on{background:var(--ok)}
+main{margin-left:236px;padding:22px 26px 60px;max-width:1280px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.top h1{font-size:22px;margin:0;flex:1}
+.burger{display:none;cursor:pointer;font-size:24px;line-height:1;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat .l{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+.stat .v{font-size:26px;font-weight:700;margin:2px 0}
+.stat .s{font-size:12px;color:var(--mute)}
+.neg{color:var(--bad)} .pos{color:var(--ok)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+td.wrap{white-space:normal;word-break:break-word}
+tr:last-child td{border-bottom:0}
+.b{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eceef6;color:#444}
+.b.completed,.b.sent,.b.used{background:#e3f6ec;color:#0b7a43}
+.b.pending,.b.unused{background:#fff3d6;color:#9a5b00}
+.b.processing{background:#e0ecff;color:#1d4ed8}
+.b.review,.b.failed,.b.rejected{background:#fde4e4;color:#b42318}
+.b.partial{background:#ffe9d1;color:#b45309}
+.b.refunded,.b.ignored{background:#ececf2;color:#555}
+form.inl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+form.stack{display:grid;gap:10px;max-width:560px}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:2px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid #cfd3e6;border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+textarea{width:100%;min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:2px solid #c7cbff;border-color:var(--acc)}
+.btn{font:inherit;font-weight:600;padding:8px 14px;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.g{background:#fff;color:var(--ink);border:1px solid #cfd3e6}
+.btn.r{background:var(--bad)}
+.btn.ok{background:var(--ok)}
+.flash{background:var(--acc2);border:1px solid #cfd2ff;padding:10px 14px;border-radius:10px;margin-bottom:14px}
+.mute{color:var(--mute)} .sm{font-size:13px}
+.row{display:flex;gap:16px;flex-wrap:wrap}.row>*{flex:1 1 320px}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.pg{display:flex;gap:6px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.warn{background:#fff8e6;border:1px solid #f2dc9b;padding:10px 14px;border-radius:10px;margin-bottom:14px}
+@media(max-width:860px){
+ .side{transform:translateX(-100%)}
+ #nav:checked~.side{transform:none;box-shadow:0 0 40px #0004}
+ main{margin-left:0;padding:14px 14px 50px}
+ .burger{display:block}
+}
+</style>
+</head>
+<body>
+<input type="checkbox" id="nav">
+<aside class="side">
+  <div class="brand">{{ brand }}<small>Admin Console</small></div>
+  <div class="grp">Main menu</div>
+  <a class="it {{ 'on' if active=='dashboard' }}" href="/admin/dashboard">Dashboard</a>
+  <a class="it {{ 'on' if active=='statements' }}" href="/admin/statements">Statements</a>
+  <a class="it {{ 'on' if active=='users' }}" href="/admin/users">Users</a>
+  <a class="it {{ 'on' if active=='orders' }}" href="/admin/orders">Orders</a>
+  <a class="it {{ 'on' if active=='api_orders' }}" href="/admin/api-orders">API Orders</a>
+  <a class="it {{ 'on' if active=='deposits' }}" href="/admin/deposits">Deposits / SMS</a>
+  <div class="grp">Store &amp; inventory</div>
+  <a class="it {{ 'on' if active=='packages' }}" href="/admin/packages">Packages</a>
+  <a class="it {{ 'on' if active=='vouchers' }}" href="/admin/vouchers">Voucher Codes</a>
+  <a class="it {{ 'on' if active=='stock' }}" href="/admin/stock">Stock Overview</a>
+  <a class="it {{ 'on' if active=='shell' }}" href="/admin/shell-accounts">Shell Accounts</a>
+  <div class="grp">System</div>
+  <a class="it {{ 'on' if active=='notifications' }}" href="/admin/notifications">Notifications</a>
+  <div class="eng"><span class="dot {{ 'on' if bot_online }}"></span>Bot {{ 'online' if bot_online else 'offline' }}<br>
+    <span class="sm">Supplier: {{ supplier }}</span></div>
+  <form method="post" action="/admin/logout" style="margin:14px 10px 0">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Logout</button></form>
+</aside>
+<main>
+  <div class="top"><label for="nav" class="burger">☰</label><h1>{% block h1 %}{% endblock %}</h1>{% block actions %}{% endblock %}</div>
+  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

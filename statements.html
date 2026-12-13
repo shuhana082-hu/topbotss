@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, uname %}
+{% block h1 %}Statements{% endblock %}
+{% block body %}
+<div class="card"><h2>দিনভিত্তিক লাভ (শেষ ৩০ দিন)</h2>
+<div class="tw"><table><tr><th>তারিখ</th><th>অর্ডার</th><th>বিক্রি</th><th>খরচ</th><th>লাভ</th></tr>
+{% for d in daily %}<tr><td>{{ d.day }}</td><td>{{ d.orders }}</td><td>{{ d.revenue|money }}</td><td>{{ d.cost|money }}</td><td class="{{ 'neg' if d.profit<0 else 'pos' }}">{{ d.profit|money }}</td></tr>
+{% else %}<tr><td colspan="5" class="mute">কোনো তথ্য নেই</td></tr>{% endfor %}</table></div>
+<p class="sm mute">লাভ = বিক্রির টাকা − ফেরত − প্যাকেজের "ক্রয়মূল্য" (Packages পেজে বসানো)। ক্রয়মূল্য ০ থাকলে লাভ ভুলভাবে বেশি দেখাবে।</p></div>
+
+<div class="card"><h2>লেনদেনের খাতা (Ledger)</h2>
+<form class="inl" method="get" style="margin-bottom:10px"><input name="user" value="{{ uid }}" placeholder="ইউজার ID (ঐচ্ছিক)" size="16"><button class="btn g sm">ফিল্টার</button></form>
+<div class="tw"><table><tr><th>#</th><th>সময়</th><th>ইউজার</th><th>ধরন</th><th>পরিমাণ</th><th>ব্যালেন্স</th><th>রেফ / নোট</th></tr>
+{% for t in txns %}<tr><td>{{ t.id }}</td><td>{{ t.created_at }}</td><td><a href="/admin/users/{{ t.user_id }}">{{ uname(t.user_name, t.user_username) }}</a></td><td>{{ t.kind }}</td>
+<td class="{{ 'neg' if t.amount<0 else 'pos' }}">{{ t.amount|money }}</td><td>{{ t.balance_after|money }}</td><td class="wrap mute sm">{{ t.ref }} {{ t.note }}</td></tr>
+{% else %}<tr><td colspan="7" class="mute">কোনো লেনদেন নেই</td></tr>{% endfor %}</table></div>
+{{ pager('/admin/statements', page, pages, qs) }}</div>
+{% endblock %}

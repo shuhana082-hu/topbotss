@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, csrf_field %}
+{% block h1 %}Notifications{% endblock %}
+{% block body %}
+<div class="card"><h2>মেসেজ পাঠান</h2>
+<form class="stack" method="post" action="/admin/notifications/send">{{ csrf_field(csrf) }}
+<div><label>কাকে</label><select name="target"><option value="all">সব ইউজার</option><option value="reseller">শুধু রিসেলার</option><option value="user">শুধু সাধারণ ইউজার</option></select>
+<span class="sm mute"> অথবা নির্দিষ্ট Telegram ID: </span><input name="target_id" size="14" placeholder="ID (দিলে উপরেরটা বাদ)"></div>
+<div><label>মেসেজ</label><textarea name="text" required style="min-height:90px"></textarea></div>
+<button class="btn">লাইনে দিন</button></form>
+<p class="sm mute">মেসেজগুলো ধীরে ধীরে (প্রায় {{ '1' }} সেকেন্ড পরপর) পাঠানো হয়, যাতে টেলিগ্রাম অ্যাকাউন্ট সীমিত না হয়। এখন লাইনে অপেক্ষমাণ: <b>{{ pending }}</b>।</p></div>
+<div class="card"><h2>সাম্প্রতিক ৫০টি</h2><div class="tw"><table><tr><th>#</th><th>Telegram ID</th><th>অবস্থা</th><th>সময়</th><th>লেখা</th></tr>
+{% for n in rows %}<tr><td>{{ n.id }}</td><td class="mono">{{ n.tg_id }}</td><td>{{ badge(n.status) }}{% if n.error %}<div class="sm mute">{{ n.error }}</div>{% endif %}</td><td class="mute sm">{{ n.created_at }}</td><td class="wrap sm" style="max-width:420px">{{ n.text[:160] }}</td></tr>
+{% else %}<tr><td colspan="5" class="mute">কিছু নেই</td></tr>{% endfor %}</table></div>
+<p class="sm mute">বট অফলাইন থাকলে মেসেজ "অপেক্ষমাণ" থাকে, অনলাইন হলে চলে যায়।</p></div>
+{% endblock %}
