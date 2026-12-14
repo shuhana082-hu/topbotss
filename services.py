@@ -282,7 +282,13 @@ def parse_price_design(text: str) -> dict:
     প্যাকেজ-লাইন: ☞ <কোড> <বাকি নাম> ➪ <দাম> BDT   (প্রথম শব্দটাই প্যাকেজ-কোড)
     ক্যাটাগরি: ━━━ লাইনের মাঝখানের লেখা।"""
     import unicodedata
-    lines = [ln.rstrip() for ln in (text or "").replace("\r", "").split("\n")]
+    def _clean(ln: str) -> str:
+        # টেলিগ্রামের কোট ("> ") চিহ্ন, অদৃশ্য অক্ষর ও নন-ব্রেকিং স্পেস বাদ
+        ln = ln.replace("\u200b", "").replace("\ufeff", "").replace("\xa0", " ")
+        ln = re.sub(r"^\s*(?:[>＞|]\s?)+", "", ln)
+        return ln.rstrip()
+
+    lines = [_clean(ln) for ln in (text or "").replace("\r", "").split("\n")]
     kinds = []
     for ln in lines:
         st = ln.strip()
@@ -341,7 +347,7 @@ def import_price_design(text: str, kind: str = "shell", mode: str = "user",
         raise BotError("কার দাম, সেটা বাছুন")
     p = parse_price_design(text)
     if not p["items"]:
-        raise BotError("কোনো প্যাকেজ-লাইন পাওয়া যায়নি। প্রতিটা লাইন এমন হতে হবে: ☞ 100 💎 ➪ 73.00 BDT")
+        raise BotError("কোনো প্যাকেজ-লাইন পাওয়া যায়নি। প্রতিটা লাইন এমন হতে হবে: ☞ 100 💎 ➪ 73.00 BDT (লাইনের দামের আগে ➪ বা -> বা : চিহ্ন লাগবে)")
     created = updated = 0
     with tx() as c:
         for idx, it in enumerate(p["items"]):
