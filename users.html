@@ -16,6 +16,6 @@
 {% for u in rows %}<tr><td><a href="/admin/users/{{ u.id }}">{{ u.id }}</a></td><td><a href="/admin/users/{{ u.id }}">{{ uname(u.name, u.username) }}</a></td>
 <td class="mono">{{ u.tg_id or '—' }}</td><td>{{ 'রিসেলার' if u.role=='reseller' else 'সাধারণ' }}</td><td>{{ u.balance|money }}</td>
 <td>{% if u.banned %}<span class="b failed">বন্ধ</span>{% else %}<span class="b completed">সচল</span>{% endif %}</td><td class="mute sm">{{ u.created_at }}</td></tr>
-{% else %}<tr><td colspan="7" class="mute">কোনো ইউজার নেই। কাস্টমারের চ্যাটে <code>asignup</code> লিখলে সে যোগ হবে।</td></tr>{% endfor %}
+{% else %}<tr><td colspan="7" class="mute">কোনো ইউজার নেই। কাস্টমারের চ্যাটে <code>ssignup</code> লিখলে সে যোগ হবে।</td></tr>{% endfor %}
 </table></div>{{ pager('/admin/users', page, pages, qs) }}</div>
 {% endblock %}

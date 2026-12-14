@@ -2,6 +2,23 @@
 {% from "_macros.html" import csrf_field %}
 {% block h1 %}Packages{% endblock %}
 {% block body %}
+<div class="card"><h2>⚡ প্রাইস লিস্ট পেস্ট করে একসাথে প্যাকেজ যোগ</h2>
+<p class="sm mute" style="margin-top:0">নিজের প্রাইস লিস্টটা যেমন আছে তেমনই নিচে পেস্ট করুন। প্রতিটা <code>☞ 100 💎 ➪ 73.00 BDT</code> লাইন একটা প্যাকেজ হবে (লাইনের <b>প্রথম শব্দটাই</b> প্যাকেজ-কোড, যেমন <code>100</code>, <code>w2</code>, <code>w+m</code>)। ━━━ লাইনের মাঝের লেখা ক্যাটাগরি, উপরের শিরোনাম ও নিচের লেখা হেডার/ফুটার হিসেবে সেভ হবে, আর বটে <code>srate</code> দিলে ঠিক এই ডিজাইনেই তালিকা যাবে। একই কোড আবার পেস্ট করলে শুধু দাম/নাম হালনাগাদ হয়।</p>
+<form method="post" action="/admin/packages/import-design">{{ csrf_field(csrf) }}
+<textarea name="text" required style="min-height:200px" placeholder="🔥 𝗙𝗥𝗘𝗘 𝗙𝗜𝗥𝗘 - 𝗧𝗢𝗣-𝗨𝗣 𝗣𝗥𝗜𝗖𝗘 𝗟𝗜𝗦𝗧 🔥&#10;━━━━━━━━━━━━━━━━━━━&#10;💎 𝗗𝗜𝗔𝗠𝗢𝗡𝗗 𝗣𝗔𝗖𝗞𝗦&#10;━━━━━━━━━━━━━━━━━━━&#10;☞ 100 💎 ➪ 73.00 BDT&#10;☞ 315 💎 ➪ 210.50 BDT&#10;☞ W Weekly ➪ 153.50 BDT"></textarea>
+<div class="inl" style="margin-top:8px">
+<select name="kind"><option value="shell">নতুন প্যাকেজগুলো: UID-তে টপআপ (shell)</option><option value="voucher">নতুন প্যাকেজগুলো: ভাউচার কোড (voucher)</option></select>
+<select name="mode"><option value="user">এই দামগুলো সাধারণ কাস্টমারের</option><option value="reseller">এই দামগুলো রিসেলারের</option></select>
+<label style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" name="save_texts" value="1" checked> হেডার/ফুটারও সেভ করুন</label>
+<button class="btn">যোগ করুন</button></div></form>
+<p class="sm mute">সাধারণ আর রিসেলারের দাম আলাদা হলে দুইবার পেস্ট করুন: প্রথমে সাধারণ দামের তালিকা, তারপর রিসেলার দামের তালিকা ("রিসেলারের" বেছে)। ক্রয়মূল্য ০ থাকে, তাই পরে সম্পাদনা করে ক্রয়মূল্য বসান, নইলে লাভের হিসাব ভুল দেখাবে।</p></div>
+
+<div class="card"><h2>প্রাইস লিস্টের হেডার ও ফুটার</h2>
+<form method="post" action="/admin/packages/texts">{{ csrf_field(csrf) }}
+<label>হেডার (সবার উপরের লাইন)</label><textarea name="price_header" style="min-height:50px">{{ price_header }}</textarea>
+<label style="margin-top:8px">ফুটার (সবার নিচের লেখা)</label><textarea name="price_footer" style="min-height:90px">{{ price_footer }}</textarea>
+<button class="btn g" style="margin-top:8px">সেভ</button></form></div>
+
 <div class="card"><h2>{{ 'প্যাকেজ সম্পাদনা' if edit else 'নতুন প্যাকেজ' }}</h2>
 <form method="post" action="/admin/packages/save" class="stack" style="max-width:760px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
 {{ csrf_field(csrf) }}{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}

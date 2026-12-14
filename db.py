@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS notifications(
   sent_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_notif_status ON notifications(status);
+
+CREATE TABLE IF NOT EXISTS commands(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  action TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings(
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
 """
 
 

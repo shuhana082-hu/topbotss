@@ -158,7 +158,7 @@ def admin_adjust(user_id: int, delta: int, note: str = "") -> int:
 
 
 # ----------------------------------------------------------------- প্যাকেজ
-_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,30}$")
+_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_+.-]{0,30}$")
 
 
 def list_packages(active_only: bool = False, kind: str | None = None) -> list[dict]:
@@ -169,12 +169,12 @@ def list_packages(active_only: bool = False, kind: str | None = None) -> list[di
     if kind:
         sql += " AND kind=?"
         args.append(kind)
-    sql += " ORDER BY category, sort, id"
+    sql += " ORDER BY sort, id"
     return q(sql, tuple(args))
 
 
 def get_package(code: str) -> dict | None:
-    return q1("SELECT * FROM packages WHERE lower(code)=lower(?)", ((code or "").strip(),))
+    return q1("SELECT * FROM packages WHERE lower(code)=lower(?)", (norm_code(code),))
 
 
 def get_package_by_id(pid: int) -> dict | None:
@@ -182,7 +182,7 @@ def get_package_by_id(pid: int) -> dict | None:
 
 
 def save_package(data: dict, pkg_id: int | None = None) -> int:
-    code = (data.get("code") or "").strip().lower()
+    code = norm_code(data.get("code"))
     if not _CODE_RE.match(code):
         raise BotError("কোড শুধু ইংরেজি ছোট হরফ, সংখ্যা, - বা _ (যেমন uc80, lite)")
     title = (data.get("title") or "").strip()
@@ -245,6 +245,219 @@ def import_packages(text: str) -> tuple[int, list[str]]:
         except BotError as e:
             errs.append(f"লাইন {n}: {e}")
     return ok, errs
+
+
+# ----------------------------------------------------------------- সেটিংস ও প্রাইস-লিস্ট ইমপোর্ট
+def norm_code(code: str) -> str:
+    """ইউজার যা-ই টাইপ করুক: ছোট হাতের, আর × কে x ধরা হয় (800×1 = 800x1)।"""
+    return (code or "").strip().lower().replace("×", "x")
+
+
+def plain(c: int) -> str:
+    """৭৩.০০ ধরনের দাম, হাজারের কমা ছাড়া (যেমন 1153.00)।"""
+    c = int(c)
+    return f"{c // 100}.{c % 100:02d}"
+
+
+def get_setting(key: str, default: str = "") -> str:
+    r = q1("SELECT value FROM settings WHERE key=?", (key,))
+    return r["value"] if r else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with tx() as c:
+        c.execute("INSERT INTO settings(key,value) VALUES(?,?)"
+                  " ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
+_ARROW = r"(?:➪|➔|➜|➝|➞|→|=>|->|:)"
+_ITEM_RE = re.compile(
+    r"^\s*[☞👉▪•▸►➤✅\-\*]*\s*(?P<label>.+?)\s*" + _ARROW +
+    r"\s*(?P<price>\d[\d,]*(?:\.\d+)?)\s*(?:bdt|tk|taka|টাকা|৳)?\s*$", re.I)
+_SEP_RE = re.compile(r"^[\s━─—\-_=*~•·.]{5,}$")
+
+
+def parse_price_design(text: str) -> dict:
+    """পেস্ট করা প্রাইস-লিস্ট ভেঙে দেখে: হেডার, ক্যাটাগরি, প্যাকেজ-লাইন, ফুটার।
+    প্যাকেজ-লাইন: ☞ <কোড> <বাকি নাম> ➪ <দাম> BDT   (প্রথম শব্দটাই প্যাকেজ-কোড)
+    ক্যাটাগরি: ━━━ লাইনের মাঝখানের লেখা।"""
+    import unicodedata
+    lines = [ln.rstrip() for ln in (text or "").replace("\r", "").split("\n")]
+    kinds = []
+    for ln in lines:
+        st = ln.strip()
+        if not st:
+            kinds.append("blank")
+        elif _SEP_RE.match(st):
+            kinds.append("sep")
+        elif _ITEM_RE.match(st):
+            kinds.append("item")
+        else:
+            kinds.append("text")
+    nb = [i for i, k in enumerate(kinds) if k != "blank"]
+    pos = {i: n for n, i in enumerate(nb)}
+    header_lines, items, errors = [], [], []
+    category = ""
+    last_item = -1
+    seen_sep = False
+    for i, k in enumerate(kinds):
+        if k == "sep":
+            seen_sep = True
+        elif k == "text":
+            n = pos[i]
+            prev_sep = n > 0 and kinds[nb[n - 1]] == "sep"
+            next_sep = n + 1 < len(nb) and kinds[nb[n + 1]] == "sep"
+            if prev_sep and next_sep:
+                category = lines[i].strip()
+            elif not seen_sep:
+                header_lines.append(lines[i].strip())
+            elif "➪" in lines[i]:
+                errors.append(lines[i].strip())
+        elif k == "item":
+            m = _ITEM_RE.match(lines[i].strip())
+            label = m.group("label").strip()
+            tok = unicodedata.normalize("NFKC", label).split()[0] if label.split() else ""
+            code = re.sub(r"[^a-z0-9_+.\-]", "", norm_code(tok))
+            if not code or not _CODE_RE.match(code):
+                errors.append(lines[i].strip())
+                continue
+            items.append({"category": category, "label": label, "code": code,
+                          "price": m.group("price").replace(",", "")})
+            last_item = i
+    footer = ""
+    if last_item >= 0:
+        footer = "\n".join(lines[last_item + 1:]).strip("\n").rstrip()
+    return {"header": "\n".join(header_lines), "footer": footer, "items": items, "errors": errors}
+
+
+def import_price_design(text: str, kind: str = "shell", mode: str = "user",
+                        save_texts: bool = True) -> dict:
+    """কোড আগেই থাকলে নাম/ক্যাটাগরি/ক্রম/দাম হালনাগাদ হয় (ক্রয়মূল্য, সচল-অবস্থা ইত্যাদি অক্ষুণ্ণ)।
+    mode='user'    : দামটা সাধারণ কাস্টমারের দাম
+    mode='reseller': দামটা রিসেলারের দাম"""
+    if kind not in ("voucher", "shell"):
+        raise BotError("ধরন shell (UID টপআপ) বা voucher (কোড) বাছুন")
+    if mode not in ("user", "reseller"):
+        raise BotError("কার দাম, সেটা বাছুন")
+    p = parse_price_design(text)
+    if not p["items"]:
+        raise BotError("কোনো প্যাকেজ-লাইন পাওয়া যায়নি। প্রতিটা লাইন এমন হতে হবে: ☞ 100 💎 ➪ 73.00 BDT")
+    created = updated = 0
+    with tx() as c:
+        for idx, it in enumerate(p["items"]):
+            cents = to_cents(it["price"])
+            if cents < 0:
+                raise BotError("দাম ঋণাত্মক হতে পারে না")
+            sort = (idx + 1) * 10
+            ex = c.execute("SELECT id FROM packages WHERE code=?", (it["code"],)).fetchone()
+            if ex:
+                col = "price_user" if mode == "user" else "price_reseller"
+                c.execute(f"UPDATE packages SET title=?, category=?, sort=?, {col}=?, active=1 WHERE id=?",
+                          (it["label"], it["category"], sort, cents, ex["id"]))
+                updated += 1
+            else:
+                c.execute(
+                    "INSERT INTO packages(code,title,kind,category,price_user,price_reseller,cost,"
+                    "supplier_code,active,sort) VALUES(?,?,?,?,?,?,0,'',1,?)",
+                    (it["code"], it["label"], kind, it["category"], cents,
+                     cents if mode == "reseller" else 0, sort))
+                created += 1
+        if save_texts:
+            for key, val in (("price_header", p["header"]), ("price_footer", p["footer"])):
+                if val:
+                    c.execute("INSERT INTO settings(key,value) VALUES(?,?)"
+                              " ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, val))
+    return {"created": created, "updated": updated, "total": len(p["items"]), "errors": p["errors"]}
+
+
+# ----------------------------------------------------------------- কমান্ডের নাম (প্যানেল থেকে বদলানো/যোগ করা যায়)
+CMD_VERSION = 0
+CMD_ACTIONS = [
+    # (কাজ, গ্রুপ, বর্ণনা, ডিফল্ট নাম)
+    ("rate", "customer", "প্রাইস লিস্ট দেখা", ["srate"]),
+    ("bal", "customer", "ব্যালেন্স দেখা", ["sbal"]),
+    ("buy", "customer", "ভাউচার কোড কেনা:  <কমান্ড> <প্যাকেজ> [সংখ্যা]", ["sbuy"]),
+    ("tp", "customer", "UID-তে টপআপ:  <কমান্ড> <UID> <প্যাকেজ> [সংখ্যা]", ["stp"]),
+    ("dep", "customer", "টাকা জমার TrxID জানানো:  <কমান্ড> <TrxID>", ["sdep"]),
+    ("orders", "customer", "শেষ ৫টি অর্ডার দেখা", ["sorders"]),
+    ("api", "customer", "নিজের API key দেখা", ["sapi"]),
+    ("help", "customer", "কমান্ডের তালিকা (অফিসিয়াল বটে start রাখুন)", ["shelp", "start"]),
+    ("signup", "admin", "ইউজারকে সাইনআপ করানো", ["ssignup"]),
+    ("special", "admin", "রিসেলার হিসেবে সাইনআপ", ["sspecialsignup"]),
+    ("addbal", "admin", "ব্যালেন্স যোগ/কাটা:  <কমান্ড> 500  বা  -50", ["saddbal"]),
+    ("ban", "admin", "ইউজার বন্ধ (ban)", ["sban"]),
+    ("unban", "admin", "ইউজার চালু (unban)", ["sunban"]),
+    ("user", "admin", "ইউজারের তথ্য", ["suser"]),
+    ("stock", "admin", "কোডের স্টক", ["sstock"]),
+    ("done", "admin", "অর্ডার সম্পন্ন:  <কমান্ড> <অর্ডার-নম্বর>", ["sdone"]),
+    ("refund", "admin", "অর্ডারের টাকা ফেরত:  <কমান্ড> <অর্ডার-নম্বর>", ["srefund"]),
+]
+ADMIN_ACTIONS = {a for a, g, _, _ in CMD_ACTIONS if g == "admin"}
+_CMD_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,24}$")
+
+
+def _seed_commands() -> None:
+    with tx() as c:
+        if c.execute("SELECT COUNT(*) FROM commands").fetchone()[0]:
+            return
+        for action, _g, _l, names in CMD_ACTIONS:
+            for n in names:
+                c.execute("INSERT OR IGNORE INTO commands(name,action) VALUES(?,?)", (n, action))
+
+
+def get_command_names() -> dict[str, list[str]]:
+    _seed_commands()
+    out: dict[str, list[str]] = {a: [] for a, *_ in CMD_ACTIONS}
+    for r in q("SELECT name, action FROM commands ORDER BY id"):
+        out.setdefault(r["action"], []).append(r["name"])
+    return out
+
+
+def get_command_map() -> dict[str, str]:
+    _seed_commands()
+    return {r["name"]: r["action"] for r in q("SELECT name, action FROM commands")}
+
+
+def cn(action: str) -> str:
+    """একটি কাজের প্রথম (মূল) কমান্ড-নাম, মেসেজে দেখানোর জন্য।"""
+    names = get_command_names().get(action) or []
+    if names:
+        return names[0]
+    return next((d[0] for a, _g, _l, d in CMD_ACTIONS if a == action), action)
+
+
+def save_commands(raw: dict[str, str]) -> None:
+    """raw: কাজ -> "srate, price" ধরনের লেখা।"""
+    global CMD_VERSION
+    plan: list[tuple[str, str]] = []
+    seen: dict[str, str] = {}
+    for action, _g, label, _d in CMD_ACTIONS:
+        names = []
+        for n in re.split(r"[,\s]+", raw.get(action, "").lower()):
+            n = n.strip().lstrip("/!.")
+            if not n or n in names:
+                continue
+            if not _CMD_NAME_RE.match(n):
+                raise BotError(f"'{n}' কমান্ডের নাম হতে পারে না (ইংরেজি ছোট হরফে শুরু, শুধু হরফ/সংখ্যা/_, ২-২৫ অক্ষর)")
+            if n in seen and seen[n] != action:
+                raise BotError(f"'{n}' দুই জায়গায় দেওয়া হয়েছে")
+            seen[n] = action
+            names.append(n)
+        if not names:
+            raise BotError(f"'{label.split(':')[0]}'-এর জন্য কমপক্ষে একটা কমান্ড-নাম দিন")
+        plan += [(n, action) for n in names]
+    with tx() as c:
+        c.execute("DELETE FROM commands")
+        c.executemany("INSERT INTO commands(name,action) VALUES(?,?)", plan)
+    CMD_VERSION += 1
+
+
+def reset_commands() -> None:
+    global CMD_VERSION
+    with tx() as c:
+        c.execute("DELETE FROM commands")
+    CMD_VERSION += 1
+    _seed_commands()
 
 
 def delete_package(pkg_id: int) -> str:
@@ -351,7 +564,7 @@ def buy_voucher(user_id: int, code: str, qty=1, source: str = "bot",
             raise BotError("আপনার অ্যাকাউন্ট বন্ধ আছে")
         pkg = c.execute(
             "SELECT * FROM packages WHERE lower(code)=lower(?) AND active=1 AND kind='voucher'",
-            ((code or "").strip(),),
+            (norm_code(code),),
         ).fetchone()
         if pkg is None:
             raise BotError("এই নামে কোনো সচল ভাউচার প্যাকেজ নেই")
@@ -409,7 +622,7 @@ def create_shell_order(user_id: int, code: str, uid: str, qty=1, source: str = "
             raise BotError("আপনার অ্যাকাউন্ট বন্ধ আছে")
         pkg = c.execute(
             "SELECT * FROM packages WHERE lower(code)=lower(?) AND active=1 AND kind='shell'",
-            ((code or "").strip(),),
+            (norm_code(code),),
         ).fetchone()
         if pkg is None:
             raise BotError("এই নামে কোনো সচল টপআপ প্যাকেজ নেই")

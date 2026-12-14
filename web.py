@@ -366,7 +366,8 @@ async def sms_add(request):
 @admin
 async def packages(request):
     edit = s.get_package_by_id(_int(request.query_params.get("edit"))) if request.query_params.get("edit") else None
-    return render(request, "packages.html", active="packages", rows=s.list_packages(), edit=edit)
+    return render(request, "packages.html", active="packages", rows=s.list_packages(), edit=edit,
+                  price_header=s.get_setting("price_header"), price_footer=s.get_setting("price_footer"))
 
 
 @admin
@@ -392,6 +393,50 @@ async def package_import(request):
     ok, errs = s.import_packages(str(f.get("text", "")))
     flash(request, f"✅ {ok}টি প্যাকেজ ইমপোর্ট হয়েছে" + (" | " + "; ".join(errs[:5]) if errs else ""))
     return redirect("/admin/packages")
+
+
+@admin
+async def package_import_design(request):
+    f = await request.form()
+    r = s.import_price_design(str(f.get("text", "")), str(f.get("kind", "shell")),
+                              str(f.get("mode", "user")), f.get("save_texts") == "1")
+    msg = f"✅ {r['created']}টি নতুন, {r['updated']}টি হালনাগাদ (মোট {r['total']}টি লাইন)"
+    if r["errors"]:
+        msg += " | ⚠ বোঝা যায়নি: " + "; ".join(r["errors"][:5])
+    flash(request, msg)
+    return redirect("/admin/packages")
+
+
+@admin
+async def price_texts_save(request):
+    f = await request.form()
+    s.set_setting("price_header", str(f.get("price_header", "")).strip())
+    s.set_setting("price_footer", str(f.get("price_footer", "")).strip())
+    flash(request, "✅ প্রাইস লিস্টের হেডার/ফুটার সেভ হয়েছে")
+    return redirect("/admin/packages")
+
+
+@admin
+async def commands_page(request):
+    names = s.get_command_names()
+    rows = [{"action": a, "group": g, "label": lbl, "names": ", ".join(names.get(a, [])),
+             "default": ", ".join(d)} for a, g, lbl, d in s.CMD_ACTIONS]
+    return render(request, "commands.html", active="commands", rows=rows)
+
+
+@admin
+async def commands_save(request):
+    f = await request.form()
+    s.save_commands({a: str(f.get("cmd_" + a, "")) for a, *_ in s.CMD_ACTIONS})
+    flash(request, "✅ কমান্ডগুলো সেভ হয়েছে। এখন থেকেই নতুন নামে কাজ করবে।")
+    return redirect("/admin/commands")
+
+
+@admin
+async def commands_reset(request):
+    s.reset_commands()
+    flash(request, "✅ সব কমান্ড ডিফল্ট নামে ফেরানো হয়েছে")
+    return redirect("/admin/commands")
 
 
 @admin
@@ -610,7 +655,12 @@ routes = [
     Route("/admin/packages", packages),
     Route("/admin/packages/save", package_save, methods=["POST"]),
     Route("/admin/packages/import", package_import, methods=["POST"]),
+    Route("/admin/packages/import-design", package_import_design, methods=["POST"]),
+    Route("/admin/packages/texts", price_texts_save, methods=["POST"]),
     Route("/admin/packages/{pid:int}/delete", package_delete, methods=["POST"]),
+    Route("/admin/commands", commands_page),
+    Route("/admin/commands/save", commands_save, methods=["POST"]),
+    Route("/admin/commands/reset", commands_reset, methods=["POST"]),
     Route("/admin/vouchers", vouchers),
     Route("/admin/vouchers/add", vouchers_add, methods=["POST"]),
     Route("/admin/vouchers/{vid:int}/void", voucher_void, methods=["POST"]),

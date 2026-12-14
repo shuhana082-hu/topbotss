@@ -15,34 +15,26 @@ from config import settings
 
 log = logging.getLogger("bot")
 
-CUSTOMER_CMDS = {
-    "rate": "rate", "arate": "rate", "price": "rate", "prices": "rate",
-    "bal": "bal", "abal": "bal", "balance": "bal",
-    "buy": "buy", "abuy": "buy",
-    "tp": "tp", "atp": "tp", "topup": "tp",
-    "dep": "dep", "adep": "dep", "deposit": "dep",
-    "orders": "orders", "aorders": "orders",
-    "api": "api", "myapi": "api",
-    "help": "help", "ahelp": "help", "start": "help", "menu": "help",
-}
-ADMIN_CMDS = {
-    "asignup": "signup", "aspecialsignup": "special", "aaddbal": "addbal",
-    "aban": "ban", "aunban": "unban", "auser": "user", "astock": "stock",
-    "adone": "done", "arefund": "refund",
-}
+_CMD_RE = re.compile(r"^\s*[/!.]?([A-Za-z][A-Za-z0-9_]*)(?:@\w+)?(?:\s+(.*))?$", re.S)
+_cmd_cache: dict = {"v": -1, "map": {}}
 
-_CMD_RE = re.compile(r"^\s*[/!.]?([A-Za-z]+)(?:@\w+)?(?:\s+(.*))?$", re.S)
+
+def command_map() -> dict:
+    """কমান্ডের নাম -> কাজ (প্যানেলে বদলালে সাথে সাথে নতুনটা ধরে)।"""
+    if _cmd_cache["v"] != s.CMD_VERSION:
+        _cmd_cache.update(v=s.CMD_VERSION, map=s.get_command_map())
+    return _cmd_cache["map"]
 
 
 def parse_command(text: str):
+    """ফেরত: (কাজ, args) অথবা None। কাজ যেমন 'rate', 'tp', 'signup'।"""
     m = _CMD_RE.match(text or "")
     if not m:
         return None
-    cmd = m.group(1).lower()
-    if cmd not in CUSTOMER_CMDS and cmd not in ADMIN_CMDS:
+    action = command_map().get(m.group(1).lower())
+    if not action:
         return None
-    args = (m.group(2) or "").split()
-    return cmd, args
+    return action, (m.group(2) or "").split()
 
 
 def _name_of(u) -> str:
@@ -52,40 +44,60 @@ def _name_of(u) -> str:
 
 # --------------------------------------------------------------------- মেসেজ টেমপ্লেট
 def help_text(user: dict) -> str:
+    n = s.cn
     return (
         "📖 কমান্ড তালিকা\n"
         "━━━━━━━━━━━━━━\n"
-        "arate — প্রাইস লিস্ট\n"
-        "abal — ব্যালেন্স\n"
-        "abuy <প্যাকেজ> [সংখ্যা] — ভাউচার কোড কিনুন\n"
-        "atp <UID> <প্যাকেজ> [সংখ্যা] — UID-তে টপআপ\n"
-        "adep <TrxID> — টাকা জমা (bKash/Nagad-এ পাঠানোর পর)\n"
-        "aorders — শেষ ৫টি অর্ডার\n"
-        "aapi — আপনার API key"
+        f"{n('rate')} — প্রাইস লিস্ট\n"
+        f"{n('bal')} — ব্যালেন্স\n"
+        f"{n('buy')} <প্যাকেজ> [সংখ্যা] — ভাউচার কোড কিনুন\n"
+        f"{n('tp')} <UID> <প্যাকেজ> [সংখ্যা] — UID-তে টপআপ\n"
+        f"{n('dep')} <TrxID> — টাকা জমা (bKash/Nagad-এ পাঠানোর পর)\n"
+        f"{n('orders')} — শেষ ৫টি অর্ডার\n"
+        f"{n('api')} — আপনার API key"
     )
 
 
+SEP_LINE = "━" * 19
+
+
 def rate_text(user: dict) -> str:
-    pk = s.list_packages(active_only=True)
+    """প্রাইস-লিস্ট: প্যানেলে পেস্ট করা ডিজাইন অনুযায়ী (হেডার, ━━━ দেওয়া ক্যাটাগরি, ☞ লাইন, ফুটার)।"""
+    pk = [p for p in s.list_packages(active_only=True) if s.unit_price(p, user) > 0]
     if not pk:
         return "📋 এখনো কোনো প্যাকেজ যোগ করা হয়নি।"
-    tag = " (রিসেলার)" if user["role"] == "reseller" else ""
-    out = [f"📋 প্রাইস লিস্ট{tag}", "━━━━━━━━━━━━━━"]
-    cat = None
+    pk.sort(key=lambda p: (p["sort"], p["id"]))
+    order, groups = [], {}
     for p in pk:
-        price = s.unit_price(p, user)
-        if price <= 0:
-            continue
-        c = p["category"] or ("ভাউচার কোড" if p["kind"] == "voucher" else "টপআপ")
-        if c != cat:
-            cat = c
-            out.append(f"\n▸ {c}")
-        extra = ""
-        if p["kind"] == "voucher":
-            n = s.available_count(p["id"])
-            extra = f"  [স্টক {n}]" if n else "  [স্টক নেই]"
-        out.append(f"• {p['code']} — {p['title']} → {s.money(price)}{extra}")
+        c = p["category"] or "📦 PACKAGES"
+        if c not in groups:
+            groups[c] = []
+            order.append(c)
+        groups[c].append(p)
+    out = [s.get_setting("price_header") or f"🔥 {settings.brand} - PRICE LIST 🔥"]
+    for c in order:
+        out += [SEP_LINE, c, SEP_LINE]
+        for p in groups[c]:
+            line = f"☞ {p['title']} ➪ {s.plain(s.unit_price(p, user))} BDT"
+            if p["kind"] == "voucher" and s.available_count(p["id"]) == 0:
+                line += " ❌"
+            out.append(line)
+    out.append(s.get_setting("price_footer") or f"{SEP_LINE}\n📩 Order: Send Your Player UID")
     return "\n".join(out)
+
+
+def split_message(text: str, limit: int = 3800) -> list[str]:
+    """টেলিগ্রামের ৪০৯৬ অক্ষরের সীমা এড়াতে লাইন ধরে ভাগ করা।"""
+    parts, cur = [], ""
+    for ln in text.split("\n"):
+        if cur and len(cur) + len(ln) + 1 > limit:
+            parts.append(cur)
+            cur = ln
+        else:
+            cur = f"{cur}\n{ln}" if cur else ln
+    if cur:
+        parts.append(cur)
+    return parts
 
 
 def shell_receipt(o: dict, pkg: dict, user: dict) -> str:
@@ -126,7 +138,7 @@ class BotCore:
 
     # ---- গ্রাহক
     async def customer(self, user: dict, cmd: str, args: list[str], ctx) -> None:
-        kind = CUSTOMER_CMDS[cmd]
+        kind = cmd
         if user["banned"]:
             return await ctx.reply("🚫 আপনার অ্যাকাউন্ট বন্ধ আছে।")
         try:
@@ -143,7 +155,8 @@ class BotCore:
         await ctx.reply(help_text(user))
 
     async def _c_rate(self, user, args, ctx):
-        await ctx.reply(rate_text(user))
+        for part in split_message(rate_text(user)):
+            await ctx.reply(part)
 
     async def _c_bal(self, user, args, ctx):
         role = "রিসেলার" if user["role"] == "reseller" else "সাধারণ"
@@ -166,7 +179,7 @@ class BotCore:
 
     async def _c_buy(self, user, args, ctx):
         if not args:
-            raise s.BotError("ব্যবহার: abuy <প্যাকেজ-কোড> [সংখ্যা]")
+            raise s.BotError(f"ব্যবহার: {s.cn('buy')} <প্যাকেজ-কোড> [সংখ্যা]")
         qty = args[1] if len(args) > 1 else 1
         o = s.buy_voucher(user["id"], args[0], qty, source="bot")
         codes = "\n".join(f"`{c}`" for c in o["codes"])
@@ -180,14 +193,14 @@ class BotCore:
 
     async def _c_tp(self, user, args, ctx):
         if len(args) < 2:
-            raise s.BotError("ব্যবহার: atp <UID> <প্যাকেজ-কোড> [সংখ্যা]")
+            raise s.BotError(f"ব্যবহার: {s.cn('tp')} <UID> <প্যাকেজ-কোড> [সংখ্যা]")
         a, b = args[0], args[1]
         if a.isdigit() and len(a) >= 5:
             uid, code = a, b
         elif b.isdigit() and len(b) >= 5:
             uid, code = b, a
         else:
-            raise s.BotError("UID সঠিক নয়। ব্যবহার: atp <UID> <প্যাকেজ-কোড> [সংখ্যা]")
+            raise s.BotError(f"UID সঠিক নয়। ব্যবহার: {s.cn('tp')} <UID> <প্যাকেজ-কোড> [সংখ্যা]")
         qty = args[2] if len(args) > 2 else 1
         from suppliers import get_supplier
         auto = get_supplier().auto
@@ -202,7 +215,7 @@ class BotCore:
 
     async def _c_dep(self, user, args, ctx):
         if not args:
-            raise s.BotError("ব্যবহার: adep <TrxID>  (অথবা: adep bkash <TrxID>)")
+            raise s.BotError(f"ব্যবহার: {s.cn('dep')} <TrxID>  (অথবা: {s.cn('dep')} bkash <TrxID>)")
         method, trx = (args[0], args[1]) if len(args) > 1 else ("", args[0])
         r = s.claim_deposit(user["id"], method, trx)
         if r["result"] == "credited":
@@ -214,7 +227,7 @@ class BotCore:
     # ---- অ্যাডমিন
     async def admin(self, cmd: str, args: list[str], target: dict | None, ctx) -> None:
         """target: {'tg_id','name','username','access_hash'} বা None"""
-        kind = ADMIN_CMDS[cmd]
+        kind = cmd
         try:
             await getattr(self, f"_a_{kind}")(args, target, ctx)
         except s.BotError as e:
@@ -246,10 +259,10 @@ class BotCore:
     async def _a_addbal(self, args, target, ctx):
         t, rest = self._need_target(args, target)
         if not rest:
-            raise s.BotError("পরিমাণ লিখুন, যেমন: aaddbal 500 (বা -50)")
+            raise s.BotError(f"পরিমাণ লিখুন, যেমন: {s.cn('addbal')} 500 (বা -50)")
         u = s.get_user_by_tg(t["tg_id"])
         if not u:
-            raise s.BotError("আগে সাইনআপ করান (asignup)")
+            raise s.BotError(f"আগে সাইনআপ করান ({s.cn('signup')})")
         nb = s.admin_adjust(u["id"], s.to_cents(rest[0]), "বট কমান্ড")
         await ctx.reply(f"✅ ব্যালেন্স আপডেট: {s.money(nb)}")
         s.notify(u["tg_id"], f"💰 আপনার ব্যালেন্স আপডেট হয়েছে। নতুন ব্যালেন্স: {s.money(nb)}")
@@ -286,7 +299,7 @@ class BotCore:
 
     async def _resolve(self, args, refund: bool, ctx):
         if not args or not args[0].lstrip("#").isdigit():
-            raise s.BotError("ব্যবহার: adone <অর্ডার-নম্বর>  /  arefund <অর্ডার-নম্বর>")
+            raise s.BotError(f"ব্যবহার: {s.cn('done')} <অর্ডার-নম্বর>  /  {s.cn('refund')} <অর্ডার-নম্বর>")
         oid = int(args[0].lstrip("#"))
         o = s.get_order(oid)
         if not o:
@@ -418,7 +431,7 @@ class TelegramRunner:
         name, uname = _name_of(sender), getattr(sender, "username", "") or ""
         ahash = getattr(sender, "access_hash", None)
 
-        if cmd in ADMIN_CMDS:
+        if cmd in s.ADMIN_ACTIONS:
             if sender.id in settings.admin_ids:
                 await core.admin(cmd, args, None, ctx)
             return
@@ -440,7 +453,7 @@ class TelegramRunner:
 
     async def _on_outgoing(self, event) -> None:
         parsed = parse_command(event.raw_text or "")
-        if not parsed or parsed[0] not in ADMIN_CMDS:
+        if not parsed or parsed[0] not in s.ADMIN_ACTIONS:
             return
         cmd, args = parsed
         target = None

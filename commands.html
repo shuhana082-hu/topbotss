@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block h1 %}Commands{% endblock %}
+{% block body %}
+<div class="card"><p class="sm mute" style="margin-top:0">এখানে বটের প্রতিটা কমান্ডের নাম বদলানো বা নতুন নাম (alias) যোগ করা যায়। একটা কাজের একাধিক নাম <b>কমা দিয়ে</b> লিখুন (যেমন <code>srate, price</code>)। নাম শুধু ইংরেজি ছোট হরফ/সংখ্যা/<code>_</code>, হরফ দিয়ে শুরু, ২-২৫ অক্ষর। সেভ করলে সাথে সাথে কাজ করে, রিস্টার্ট লাগে না।<br>
+⚠ <code>hi</code>, <code>ok</code>, <code>price</code>-এর মতো সাধারণ শব্দ নাম দেবেন না, কাস্টমার স্বাভাবিক কথায় লিখলেও বট সাড়া দিয়ে ফেলবে। অফিসিয়াল বট (BOT_TOKEN) ব্যবহার করলে "কমান্ডের তালিকা"-তে <code>start</code> রেখে দিন।</p></div>
+<form method="post" action="/admin/commands/save">{{ csrf_field(csrf) }}
+{% for title, grp in [('গ্রাহকের কমান্ড (সাইনআপ হওয়া ইউজাররা)', 'customer'), ('অ্যাডমিনের কমান্ড (শুধু আপনি)', 'admin')] %}
+<div class="card"><h2>{{ title }}</h2><div class="tw"><table>
+<tr><th>কাজ</th><th>কমান্ডের নাম</th><th>ডিফল্ট</th></tr>
+{% for r in rows if r.group == grp %}<tr><td class="wrap">{{ r.label }}</td>
+<td><input name="cmd_{{ r.action }}" value="{{ r.names }}" size="28" required></td><td class="mono mute">{{ r.default }}</td></tr>{% endfor %}
+</table></div></div>
+{% endfor %}
+<button class="btn">সব সেভ করুন</button>
+</form>
+<form method="post" action="/admin/commands/reset" style="margin-top:12px" onsubmit="return confirm('সব কমান্ড ডিফল্ট নামে ফিরবে। নিশ্চিত?')">{{ csrf_field(csrf) }}<button class="btn g sm">ডিফল্টে ফেরান</button></form>
+{% endblock %}
